@@ -22,7 +22,7 @@
 
 ```
 robot_face/
-├── web_app.py           Flask 后端：16 个 REST 接口 + 静态页托管 + 服务器摄像头推流
+├── web_app.py           Flask 后端：13 个 REST 接口 + 静态页托管 + 服务器摄像头推流
 ├── web/index.html       单文件前端（内联 CSS/JS），无构建步骤
 ├── main.py              命令行入口（菜单 1~6）
 ├── face_detection.py    Haar 级联检测，输出人脸框并裁 ROI
