@@ -1,0 +1,14 @@
+# 人脸识别系统依赖（Python 3.11 实测）
+# 安装： .venv/Scripts/python.exe -m pip install -r requirements.txt
+# CPU 版 torch 可用官方 cpu 源：
+#   pip install torch==2.2.2 torchvision==0.17.2 --index-url https://download.pytorch.org/whl/cpu
+
+opencv-python==4.10.0.84
+numpy==1.26.4
+Pillow==10.2.0
+
+torch==2.2.2
+torchvision==0.17.2
+facenet-pytorch==2.6.0
+
+Flask==3.1.3

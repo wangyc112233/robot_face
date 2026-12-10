@@ -1,0 +1,19 @@
+# 虚拟环境与依赖缓存
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# 运行时产生的数据（不入库，避免把个人数据集提交上去）
+face_database.db
+face_database.backup_*.db
+captured_photos/
+result_output/
+
+# 编辑器 / 工具临时文件
+tempCodeRunnerFile.py
+.idea/
+.vscode/
+.workbuddy/
+*.log

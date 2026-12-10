@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>人脸识别系统 · Face Studio</title>
+<style>
+  :root{
+    --bg:#eef1f8;
+    --bg-2:#f7f9fc;
+    --surface:#ffffff;
+    --surface-2:#f4f6fb;
+    --line:#e4e8f1;
+    --text:#1b2333;
+    --muted:#6b7688;
+    --primary:#4f6ef7;
+    --primary-2:#8b5cf6;
+    --success:#12b76a;
+    --danger:#f04438;
+    --warn:#f79009;
+    --radius:18px;
+    --radius-sm:12px;
+    --shadow:0 10px 30px -12px rgba(31,45,80,.18);
+    --shadow-lg:0 24px 60px -20px rgba(31,45,80,.30);
+    --ring:0 0 0 4px rgba(79,110,247,.14);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,-apple-system,sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(1100px 600px at 8% -10%, #dfe6ff 0%, transparent 55%),
+      radial-gradient(900px 500px at 100% 0%, #f0e4ff 0%, transparent 50%),
+      linear-gradient(180deg,var(--bg),var(--bg-2));
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1360px;margin:0 auto;padding:22px 22px 40px}
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    background:linear-gradient(120deg,#ffffff 0%,#f7f8ff 100%);
+    border:1px solid var(--line);
+    border-radius:calc(var(--radius) + 4px);
+    padding:16px 22px;box-shadow:var(--shadow);
+  }
+  .brand{display:flex;align-items:center;gap:14px;min-width:0}
+  .logo{
+    width:46px;height:46px;border-radius:14px;flex:none;
+    background:linear-gradient(140deg,var(--primary),var(--primary-2));
+    display:grid;place-items:center;color:#fff;
+    box-shadow:0 10px 22px -8px rgba(79,110,247,.7);
+  }
+  .logo svg{width:26px;height:26px}
+  .brand h1{font-size:19px;letter-spacing:.3px;line-height:1.2}
+  .brand p{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .stats{display:flex;gap:10px;margin-left:auto;flex-wrap:wrap}
+  .stat{
+    min-width:104px;background:var(--surface-2);border:1px solid var(--line);
+    border-radius:14px;padding:9px 14px;
+  }
+  .stat b{display:block;font-size:20px;line-height:1.15}
+  .stat span{font-size:11.5px;color:var(--muted)}
+  .pill{
+    display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;
+    padding:7px 13px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);
+    color:var(--muted);
+  }
+  .pill .dot{width:8px;height:8px;border-radius:50%;background:#c2c9d6;transition:.3s}
+  .pill.live{color:var(--success);border-color:#c7f0d9;background:#eefaf3}
+  .pill.live .dot{background:var(--success);box-shadow:0 0 0 0 rgba(18,183,106,.55);animation:pulse 1.8s infinite}
+  @keyframes pulse{70%{box-shadow:0 0 0 9px rgba(18,183,106,0)}100%{box-shadow:0 0 0 0 rgba(18,183,106,0)}}
+
+  /* ---------- 布局 ---------- */
+  .layout{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(340px,.95fr);gap:20px;margin-top:20px}
+  .bottom{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(340px,.95fr);gap:20px;margin-top:20px}
+  @media(max-width:1060px){.layout,.bottom{grid-template-columns:1fr}}
+
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);
+  }
+  .card-h{
+    display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line);
+  }
+  .card-h h2{font-size:14.5px;letter-spacing:.2px}
+  .card-h .hint{margin-left:auto;font-size:12px;color:var(--muted)}
+  .card-b{padding:16px 18px}
+
+  /* ---------- 摄像头舞台 ---------- */
+  .stage-body{padding:16px}
+  .stage{
+    position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;
+    background:
+      linear-gradient(135deg,#e9edf7,#f6f8fd);
+    display:grid;place-items:center;
+  }
+  .stage video{width:100%;height:100%;object-fit:cover;display:block;transform:scaleX(-1)}
+  .stage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .stage .placeholder{
+    position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);
+    gap:12px;
+  }
+  .stage .placeholder .ico{
+    width:74px;height:74px;border-radius:20px;margin:0 auto 14px;display:grid;place-items:center;
+    background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);
+  }
+  .stage .placeholder .ico svg{width:36px;height:36px;stroke:var(--primary)}
+  .stage .placeholder b{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
+  .stage .placeholder p{font-size:12.5px}
+  .stage.off .placeholder{display:grid}
+  .stage:not(.off) .placeholder{display:none}
+  .scanline{
+    position:absolute;left:0;right:0;height:88px;pointer-events:none;display:none;
+    background:linear-gradient(180deg,rgba(79,110,247,0),rgba(79,110,247,.22),rgba(79,110,247,0));
+    animation:scan 2.1s linear infinite;
+  }
+  .stage.scanning .scanline{display:block}
+  @keyframes scan{0%{top:-88px}100%{top:100%}}
+  .badge-live{
+    position:absolute;top:12px;left:12px;display:none;align-items:center;gap:7px;
+    background:rgba(15,23,42,.62);color:#fff;font-size:12px;font-weight:600;
+    padding:6px 12px;border-radius:999px;backdrop-filter:blur(6px);
+  }
+  .stage.live .badge-live{display:inline-flex}
+  .badge-live i{width:8px;height:8px;border-radius:50%;background:#ff5a5a;animation:pulse2 1.4s infinite}
+  @keyframes pulse2{50%{opacity:.35}}
+  .badge-res{
+    position:absolute;top:12px;right:12px;display:none;
+    background:rgba(255,255,255,.92);border:1px solid var(--line);
+    font-size:12px;font-weight:600;padding:6px 12px;border-radius:999px;box-shadow:var(--shadow);
+  }
+  .stage.has-result .badge-res{display:inline-flex}
+
+  /* ---------- 摄像头来源切换 ---------- */
+  .seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+  .seg button{
+    appearance:none;border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:600;
+    color:var(--muted);padding:8px 14px;border-radius:9px;cursor:pointer;transition:.18s;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .seg button:hover{color:var(--text)}
+  .seg button.on{background:#fff;color:var(--primary);box-shadow:var(--shadow)}
+  .seg button svg{width:15px;height:15px}
+  #serverCanvas{display:none;transform:scaleX(-1)}
+  .stage.server-mode #serverCanvas{display:block}
+  .stage.server-mode video{visibility:hidden}
+  .stage-body .seg{margin-bottom:12px}
+
+  /* ---------- 识别图片大小控制 ---------- */
+  .imgctl{
+    display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px;
+    padding:10px 13px;border:1px solid var(--line);border-radius:var(--radius-sm);
+    background:var(--surface-2);
+  }
+  .imgctl .ic{
+    display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--text);
+  }
+  .imgctl .ic svg{width:16px;height:16px;stroke:var(--primary);flex:none}
+  .imgctl .mini{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+  .imgctl select{
+    appearance:none;-webkit-appearance:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--text);
+    background:#fff;border:1px solid var(--line);border-radius:9px;
+    padding:7px 27px 7px 10px;cursor:pointer;transition:.18s;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7688' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 8px center;background-size:12px;
+  }
+  .imgctl select:hover{border-color:#cfd7e8}
+  .imgctl select:focus{outline:none;border-color:var(--primary);box-shadow:var(--ring)}
+  .imgctl .size-tag{
+    margin-left:auto;font-size:11.5px;color:var(--muted);background:#fff;border:1px solid var(--line);
+    border-radius:999px;padding:5px 12px;white-space:nowrap;
+  }
+  .imgctl .size-tag b{color:var(--primary);font-weight:700}
+
+  /* ---------- 按钮 ---------- */
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:#fff;color:var(--text);
+    font:inherit;font-size:13.5px;font-weight:600;padding:11px 16px;border-radius:12px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:8px;transition:.18s;white-space:nowrap;
+  }
+  .btn svg{width:17px;height:17px;flex:none}
+  .btn:hover{border-color:#cfd7e8;transform:translateY(-1px);box-shadow:var(--shadow)}
+  .btn:active{transform:translateY(0)}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+  .btn.primary{background:linear-gradient(135deg,var(--primary),var(--primary-2));border-color:transparent;color:#fff}
+  .btn.primary:hover{box-shadow:0 14px 26px -12px rgba(79,110,247,.8)}
+  .btn.danger{color:var(--danger);border-color:#f6d4d1;background:#fff5f4}
+  .btn.danger:hover{border-color:#f0b3ad}
+  .btn.ghost{background:var(--surface-2)}
+  .btn.wide{width:100%;justify-content:center}
+  .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+  /* ---------- 侧栏面板 ---------- */
+  .side{display:grid;gap:20px;align-content:start}
+  .field{display:grid;gap:7px;margin-bottom:14px}
+  .field label{font-size:12.5px;font-weight:600;color:var(--muted)}
+  .input{
+    width:100%;font:inherit;font-size:14px;padding:11px 13px;border-radius:12px;
+    border:1px solid var(--line);background:var(--surface-2);color:var(--text);outline:none;transition:.18s;
+  }
+  .input:focus{background:#fff;border-color:var(--primary);box-shadow:var(--ring)}
+  .switch-row{
+    display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);
+    border-radius:14px;background:var(--surface-2);margin-bottom:14px;
+  }
+  .switch-row .txt b{font-size:13.5px;display:block}
+  .switch-row .txt span{font-size:11.5px;color:var(--muted)}
+  .switch{margin-left:auto;position:relative;width:46px;height:26px;flex:none}
+  .switch input{opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+  .switch .slider{
+    position:absolute;inset:0;border-radius:999px;background:#cdd4e2;transition:.22s;pointer-events:none;
+  }
+  .switch .slider::after{
+    content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
+    background:#fff;transition:.22s;box-shadow:0 2px 5px rgba(0,0,0,.2);
+  }
+  .switch input:checked + .slider{background:linear-gradient(135deg,var(--primary),var(--primary-2))}
+  .switch input:checked + .slider::after{transform:translateX(20px)}
+
+  .result-box{display:grid;gap:12px}
+  .result-empty{
+    text-align:center;color:var(--muted);font-size:12.5px;padding:26px 10px;border:1px dashed var(--line);
+    border-radius:12px;background:var(--surface-2);
+  }
+  .result-img{width:100%;border-radius:12px;border:1px solid var(--line);display:block}
+  .match-list{display:grid;gap:8px}
+  .match{
+    display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;
+    background:var(--surface-2);border:1px solid var(--line);
+  }
+  .match .nm{font-weight:700;font-size:13.5px}
+  .match .sim{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .match.ok{border-color:#c7f0d9;background:#eefaf3}
+  .match.no{border-color:#f6d4d1;background:#fff5f4}
+  .bar{height:5px;border-radius:999px;background:#e4e8f1;flex:1;max-width:90px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--primary),var(--primary-2))}
+  .match.ok .bar i{background:linear-gradient(90deg,#12b76a,#41d99a)}
+
+  /* ---------- 列表 ---------- */
+  .list{display:grid;gap:9px;max-height:340px;overflow:auto;padding-right:4px}
+  .row{
+    display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);
+    border-radius:13px;background:var(--surface);transition:.16s;
+  }
+  .row:hover{border-color:#cfd7e8;box-shadow:var(--shadow)}
+  .avatar{
+    width:38px;height:38px;border-radius:11px;flex:none;display:grid;place-items:center;
+    font-weight:700;font-size:14px;color:#fff;background:linear-gradient(140deg,var(--primary),var(--primary-2));
+  }
+  .row .meta{min-width:0}
+  .row .meta b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .meta span{font-size:11.5px;color:var(--muted)}
+  .row .act{margin-left:auto;display:flex;gap:6px}
+  .icon-btn{
+    width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;
+    display:grid;place-items:center;color:var(--muted);transition:.16s;
+  }
+  .icon-btn:hover{color:var(--danger);border-color:#f0b3ad;background:#fff5f4}
+  .icon-btn svg{width:16px;height:16px}
+  .empty-note{text-align:center;color:var(--muted);font-size:12.5px;padding:26px 10px}
+
+  .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;max-height:340px;overflow:auto}
+  .gal figure{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);cursor:zoom-in;aspect-ratio:4/3;background:var(--surface-2)}
+  .gal img{width:100%;height:100%;object-fit:cover;display:block;transition:.25s}
+  .gal figure:hover img{transform:scale(1.07)}
+  .gal figcaption{
+    position:absolute;left:0;right:0;bottom:0;font-size:10px;color:#fff;padding:12px 6px 4px;
+    background:linear-gradient(180deg,transparent,rgba(0,0,0,.72));
+  }
+  .gal figure .gbtn{
+    position:absolute;top:6px;width:27px;height:27px;border-radius:9px;border:0;
+    background:rgba(15,23,42,.6);color:#fff;cursor:pointer;display:grid;place-items:center;
+    opacity:0;transform:translateY(-3px);transition:.18s;backdrop-filter:blur(4px);padding:0;
+  }
+  .gal figure:hover .gbtn{opacity:1;transform:none}
+  .gal figure .gbtn svg{width:14px;height:14px}
+  .gal figure .del{right:6px}
+  .gal figure .del:hover{background:var(--danger)}
+  .gal figure .use{left:6px}
+  .gal figure .use:hover{background:var(--primary)}
+  .card-h .h-act{
+    margin-left:10px;flex:none;padding:7px 12px;font-size:12.5px;
+  }
+
+  /* ---------- 图片文件处理 ---------- */
+  .file-card{margin-top:20px}
+  .file-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.85fr);gap:18px;align-items:start}
+  @media(max-width:900px){.file-grid{grid-template-columns:1fr}}
+  .drop{
+    position:relative;min-height:250px;border:2px dashed var(--line);border-radius:14px;
+    background:var(--surface-2);display:grid;place-items:center;cursor:pointer;
+    transition:.2s;overflow:hidden;
+  }
+  .drop:hover,.drop.over{border-color:var(--primary);background:#eff3ff}
+  .drop-inner{text-align:center;color:var(--muted);padding:26px}
+  .drop-inner svg{width:46px;height:46px;stroke:var(--primary);margin-bottom:12px}
+  .drop-inner b{display:block;color:var(--text);font-size:14px;margin-bottom:5px}
+  .drop-inner p{font-size:12px;line-height:1.6}
+  .drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none}
+  .drop.has-img{border-style:solid;background:#0f172a0a}
+  .drop.has-img img{display:block}
+  .drop.has-img .drop-inner{display:none}
+  .file-meta{
+    display:none;align-items:center;gap:9px;margin-top:11px;font-size:12px;color:var(--muted);
+    background:var(--surface-2);border:1px solid var(--line);border-radius:11px;padding:9px 12px;
+  }
+  .file-meta.show{display:flex}
+  .file-meta b{color:var(--text);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+  .file-meta .sp{margin-left:auto;flex:none}
+  .file-side{display:grid;gap:0;align-content:start}
+
+  /* ---------- Toast ---------- */
+  .toasts{position:fixed;right:20px;bottom:20px;display:grid;gap:10px;z-index:80;max-width:340px}
+  .toast{
+    display:flex;gap:11px;align-items:flex-start;background:#fff;border:1px solid var(--line);
+    border-left:4px solid var(--primary);border-radius:13px;padding:13px 15px;box-shadow:var(--shadow-lg);
+    animation:slideIn .28s cubic-bezier(.2,.9,.3,1.2);
+  }
+  .toast.ok{border-left-color:var(--success)}
+  .toast.err{border-left-color:var(--danger)}
+  .toast.warn{border-left-color:var(--warn)}
+  .toast .t-ico{width:20px;height:20px;flex:none;margin-top:1px}
+  .toast b{font-size:13px;display:block;margin-bottom:2px}
+  .toast p{font-size:12.5px;color:var(--muted);line-height:1.45}
+  @keyframes slideIn{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+
+  /* ---------- Modal ---------- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(19,26,42,.44);backdrop-filter:blur(3px);
+    display:none;place-items:center;z-index:90;padding:20px;
+  }
+  .overlay.show{display:grid}
+  .modal{
+    width:min(440px,100%);background:#fff;border-radius:20px;box-shadow:var(--shadow-lg);
+    padding:24px;animation:pop .26s cubic-bezier(.2,.9,.3,1.3);
+  }
+  @keyframes pop{from{opacity:0;transform:scale(.94) translateY(8px)}to{opacity:1;transform:none}}
+  .modal h3{font-size:17px;margin-bottom:6px}
+  .modal .sub{font-size:12.5px;color:var(--muted);margin-bottom:18px;line-height:1.5}
+  .modal .preview{width:100%;max-height:230px;object-fit:cover;border-radius:14px;border:1px solid var(--line);margin-bottom:16px;display:none}
+  .modal .foot{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+
+  .lightbox{
+    position:fixed;inset:0;background:rgba(10,15,26,.86);display:none;place-items:center;z-index:95;padding:26px;
+  }
+  .lightbox.show{display:grid}
+  .lightbox img{max-width:92vw;max-height:88vh;border-radius:14px;box-shadow:var(--shadow-lg)}
+  .lightbox .close{position:absolute;top:20px;right:24px;color:#fff;font-size:26px;cursor:pointer;line-height:1}
+
+  /* ---------- 环境提示条 ---------- */
+  .banner{
+    display:none;align-items:center;gap:13px;margin-top:16px;padding:14px 18px;border-radius:16px;
+    background:linear-gradient(120deg,#fff8ec,#fff4e2);border:1px solid #f6dcae;box-shadow:var(--shadow);
+  }
+  .banner.show{display:flex}
+  .banner .b-ico{width:36px;height:36px;flex:none;border-radius:11px;background:#fef0d6;display:grid;place-items:center}
+  .banner .b-ico svg{width:20px;height:20px;stroke:#b7791f}
+  .banner .b-txt{min-width:0}
+  .banner .b-txt b{font-size:13.5px;display:block;color:#8a5a10}
+  .banner .b-txt span{font-size:12.5px;color:#a16207;line-height:1.5}
+  .banner .b-act{margin-left:auto;flex:none}
+  .banner .btn{background:#fff}
+  .diag{
+    margin-top:10px;font-size:11.5px;color:var(--muted);font-family:Consolas,Menlo,monospace;
+    background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;
+    white-space:pre-wrap;word-break:break-all;line-height:1.55;display:none;
+  }
+  .diag.show{display:block}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:#cfd6e4;border-radius:999px}
+  ::-webkit-scrollbar-thumb:hover{background:#b7c0d2}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 顶栏 -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>
+          <circle cx="12" cy="11" r="2.6"/><path d="M7.5 17c.9-1.8 2.6-2.8 4.5-2.8s3.6 1 4.5 2.8"/>
+        </svg>
+      </div>
+      <div>
+        <h1>人脸识别系统 · Face Studio</h1>
+        <p>浏览器摄像头 · 实时检测识别 · 本地特征库</p>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sPeople">0</b><span>已录入人脸</span></div>
+      <div class="stat"><b id="sPhotos">0</b><span>本地照片</span></div>
+      <div class="stat"><b id="sThreshold">0.60</b><span>识别阈值</span></div>
+      <span class="pill" id="camPill"><i class="dot"></i><span id="camPillTxt">摄像头未开启</span></span>
+    </div>
+  </header>
+
+  <!-- 环境自检提示条 -->
+  <div class="banner" id="envBanner">
+    <div class="b-ico">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 17h.01"/></svg>
+    </div>
+    <div class="b-txt">
+      <b id="envTitle">检测到预览环境可能无法使用摄像头</b>
+      <span id="envDesc">当前页面运行在嵌入窗口中，浏览器通常不允许调用摄像头。请点击右侧按钮在独立标签页打开。</span>
+    </div>
+    <div class="b-act">
+      <button class="btn primary" id="btnNewTab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14L21 3"/></svg>
+        在新标签页打开
+      </button>
+    </div>
+  </div>
+
+  <!-- 主区 -->
+  <main class="layout">
+    <!-- 舞台 -->
+    <section class="card">
+      <div class="card-h">
+        <h2>实时画面</h2>
+        <span class="hint" id="fpsHint">就绪</span>
+      </div>
+      <div class="stage-body">
+        <div class="stage off" id="stage">
+          <video id="video" playsinline autoplay muted></video>
+          <canvas id="serverCanvas"></canvas>
+          <canvas id="overlay"></canvas>
+          <div class="scanline"></div>
+          <span class="badge-live"><i></i>LIVE</span>
+          <span class="badge-res" id="badgeRes">识别完成</span>
+          <div class="placeholder">
+            <div>
+              <div class="ico">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 10l4.5-2.5v9L15 14M4 6h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/>
+                </svg>
+              </div>
+              <b>摄像头未开启</b>
+              <p>点击下方「打开摄像头」开始</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="seg" id="srcSeg">
+          <button data-src="browser" class="on">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="12" cy="12" r="3.2"/></svg>
+            浏览器摄像头
+          </button>
+          <button data-src="server">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+            服务器摄像头
+          </button>
+        </div>
+
+        <div class="toolbar">
+          <button class="btn primary" id="btnOpen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10l4.5-2.5v9L15 14M4 6h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
+            打开摄像头
+          </button>
+          <button class="btn danger" id="btnClose" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            关闭摄像头
+          </button>
+          <button class="btn" id="btnShot" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            拍照并保存
+          </button>
+          <button class="btn" id="btnDetect" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            检测人脸
+          </button>
+          <button class="btn" id="btnRecognize" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            人脸识别
+          </button>
+          <button class="btn ghost" id="btnRefresh">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg>
+            刷新数据
+          </button>
+        </div>
+
+        <!-- 识别图片大小控制 -->
+        <div class="imgctl">
+          <span class="ic">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="12" r="2.4"/></svg>
+            识别图片大小
+          </span>
+          <label class="mini" for="imgEdge">最大长边
+            <select id="imgEdge">
+              <option value="0">原始尺寸</option>
+              <option value="1280">1280 px</option>
+              <option value="960">960 px</option>
+              <option value="640">640 px</option>
+              <option value="480">480 px</option>
+              <option value="320">320 px</option>
+            </select>
+          </label>
+          <label class="mini" for="imgQuality">压缩质量
+            <select id="imgQuality">
+              <option value="0.95">高 0.95</option>
+              <option value="0.90">较高 0.90</option>
+              <option value="0.80">中 0.80</option>
+              <option value="0.65">低 0.65</option>
+            </select>
+          </label>
+          <span class="size-tag" id="imgSizeTag">识别用图：—</span>
+        </div>
+        <div class="diag" id="camDiag"></div>
+      </div>
+    </section>
+
+    <!-- 侧栏 -->
+    <aside class="side">
+      <!-- 录入 -->
+      <section class="card">
+        <div class="card-h"><h2>人脸录入</h2><span class="hint">保存到本地特征库</span></div>
+        <div class="card-b">
+          <div class="field">
+            <label for="nameInput">姓名 / 身份标签</label>
+            <input class="input" id="nameInput" type="text" placeholder="例如：张三" maxlength="32" />
+          </div>
+          <button class="btn primary wide" id="btnEnroll" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+            录入当前人脸
+          </button>
+          <p class="sub" style="font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5">
+            提示：正对摄像头、光线充足，多人入镜时自动取最大人脸。
+          </p>
+        </div>
+      </section>
+
+      <!-- 识别结果 -->
+      <section class="card">
+        <div class="card-h"><h2>识别结果</h2><span class="hint" id="resHint">暂无</span></div>
+        <div class="card-b">
+          <div class="switch-row">
+            <div class="txt"><b>实时识别</b><span>开启后持续比对特征库</span></div>
+            <label class="switch"><input type="checkbox" id="liveToggle" disabled><span class="slider"></span></label>
+          </div>
+          <div class="result-box" id="resultBox">
+            <div class="result-empty">点击「人脸识别」查看结果</div>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- 图片文件处理 -->
+  <section class="card file-card">
+    <div class="card-h">
+      <h2>图片文件 · 录入特征 / 识别身份</h2>
+      <span class="hint">支持拖拽、点击选择，或从下方相册点「用这张」载入</span>
+    </div>
+    <div class="card-b file-grid">
+      <div>
+        <div class="drop" id="dropZone">
+          <input type="file" id="fileInput" accept="image/*" hidden />
+          <img id="filePreview" alt="待处理图片" />
+          <div class="drop-inner">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v13"/>
+            </svg>
+            <b>拖入图片，或点击选择文件</b>
+            <p>支持 JPG / PNG，建议使用清晰、单人正脸的照片</p>
+          </div>
+        </div>
+        <div class="file-meta" id="fileMeta">
+          <b id="fileName">—</b>
+          <span id="fileSize"></span>
+          <button class="btn ghost sp" id="btnClearFile" style="padding:5px 11px;font-size:12px">清除</button>
+        </div>
+      </div>
+
+      <div class="file-side">
+        <div class="field">
+          <label for="fileNameInput">姓名 / 身份标签（录入时必填）</label>
+          <input class="input" id="fileNameInput" type="text" placeholder="例如：李四" maxlength="32" />
+        </div>
+        <div class="btn-row" style="margin-bottom:14px">
+          <button class="btn primary" id="btnEnrollFile" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+            录入为特征
+          </button>
+          <button class="btn" id="btnRecognizeFile" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            识别这张图片
+          </button>
+        </div>
+        <div class="result-box" id="fileResult">
+          <div class="result-empty">载入图片后可在此查看识别结果</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 底部 -->
+  <div class="bottom">
+    <section class="card">
+      <div class="card-h">
+        <h2>本地照片</h2>
+        <span class="hint" id="photoHint">拍照后自动保存在 captured_photos/</span>
+        <button class="btn ghost h-act" id="btnClearPhotos">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></svg>
+          清空全部
+        </button>
+      </div>
+      <div class="card-b">
+        <div class="gal" id="gallery"><div class="empty-note">还没有拍照记录</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><h2>特征库</h2><span class="hint" id="libHint">共 0 人</span></div>
+      <div class="card-b">
+        <div class="list" id="library"><div class="empty-note">特征库为空，请先录入人脸</div></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Toast 容器 -->
+<div class="toasts" id="toasts"></div>
+
+<!-- 录入/确认 弹窗 -->
+<div class="overlay" id="overlayBox">
+  <div class="modal">
+    <h3 id="mTitle">录入人脸</h3>
+    <p class="sub" id="mSub"></p>
+    <img class="preview" id="mPreview" alt="预览" />
+    <div class="field" id="mField">
+      <label for="mInput">姓名 / 身份标签</label>
+      <input class="input" id="mInput" type="text" placeholder="请输入姓名" maxlength="32" />
+    </div>
+    <div class="foot">
+      <button class="btn ghost" id="mCancel">取消</button>
+      <button class="btn primary" id="mOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 图片大图 -->
+<div class="lightbox" id="lightbox"><span class="close">&times;</span><img id="lightboxImg" alt="预览" /></div>
+
+<script>
+/* ================= 基础工具 ================= */
+const $ = (s) => document.querySelector(s);
+const FLASK_ORIGIN = 'http://127.0.0.1:5000';   // 后端固定地址（本地服务）
+let API_BASE = '';                              // 空 = 同源；否则为后端绝对地址
+const video = $('#video');
+const overlay = $('#overlay');
+const stage = $('#stage');
+const octx = overlay.getContext('2d');
+
+const ICONS = {
+  ok:'<svg class="t-ico" viewBox="0 0 24 24" fill="none" stroke="#12b76a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+  err:'<svg class="t-ico" viewBox="0 0 24 24" fill="none" stroke="#f04438" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>',
+  warn:'<svg class="t-ico" viewBox="0 0 24 24" fill="none" stroke="#f79009" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 17h.01"/></svg>',
+  info:'<svg class="t-ico" viewBox="0 0 24 24" fill="none" stroke="#4f6ef7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
+};
+
+function toast(type, title, msg){
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = (ICONS[type]||ICONS.info) + '<div><b></b><p></p></div>';
+  el.querySelector('b').textContent = title;
+  el.querySelector('p').textContent = msg || '';
+  if(!msg) el.querySelector('p').remove();
+  $('#toasts').appendChild(el);
+  setTimeout(()=>{ el.style.transition='.3s'; el.style.opacity='0'; el.style.transform='translateX(20px)'; }, 3200);
+  setTimeout(()=> el.remove(), 3600);
+}
+
+async function api(path, body){
+  const res = await fetch(API_BASE + path, {
+    method: body ? 'POST' : 'GET',
+    headers: body ? {'Content-Type':'application/json'} : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  let data;
+  try { data = await res.json(); } catch(e){ data = {ok:false, message:'响应解析失败'}; }
+  return { status: res.status, data };
+}
+
+/* 解析后端地址：优先同源；若是被当作静态页面打开，则回退到本机 Flask 服务。 */
+async function resolveApiBase(){
+  try{
+    const r = await fetch('/api/info', {cache:'no-store'});
+    if(r.ok){ API_BASE = ''; return; }
+  }catch(e){ /* 同源不可用 */ }
+  try{
+    const r = await fetch(FLASK_ORIGIN + '/api/info', {cache:'no-store'});
+    if(r.ok){ API_BASE = FLASK_ORIGIN; return; }
+  }catch(e){ /* 后端未启动 */ }
+  API_BASE = '';
+}
+
+/* ================= 摄像头控制 ================= */
+let stream = null;          // 浏览器模式下的 MediaStream
+let loopTimer = null;       // 检测/识别轮询
+let liveMode = false;
+let busy = false;
+let camActive = false;      // 摄像头是否已开启（不分模式）
+let camSource = 'browser';  // 'browser' | 'server'
+let serverPoll = null;      // 服务器模式的取帧定时器
+let polling = false;
+const serverCanvas = $('#serverCanvas');
+const sctx = serverCanvas.getContext('2d');
+
+/* ================= 识别图片大小设置 ================= */
+/* maxEdge：送识别的图片最大长边（0 = 不缩放，用原始尺寸）；quality：JPEG 压缩质量 */
+const IMG_CFG = { maxEdge: 640, quality: 0.90 };
+let lastSentSize = null;        // 最近一次送识别图片的像素尺寸，用于叠层坐标换算
+
+function loadImgCfg(){
+  try{
+    const s = JSON.parse(localStorage.getItem('imgCfg') || '{}');
+    if(typeof s.maxEdge === 'number')  IMG_CFG.maxEdge = s.maxEdge;
+    if(typeof s.quality === 'number')  IMG_CFG.quality = s.quality;
+  }catch(e){ /* 配置损坏则用默认值 */ }
+}
+function saveImgCfg(){
+  try{ localStorage.setItem('imgCfg', JSON.stringify(IMG_CFG)); }catch(e){}
+}
+
+/* 按长边上限等比缩放，返回目标尺寸 */
+function scaleSize(w, h, maxEdge){
+  if(!maxEdge || maxEdge <= 0) return { w, h };
+  const m = Math.max(w, h);
+  if(m <= maxEdge) return { w, h };
+  const k = maxEdge / m;
+  return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+}
+
+/* 把任意图像源（video / canvas / img）按指定上限编码为 JPEG dataURL */
+function drawToDataUrl(src, sw, sh, maxEdge, quality){
+  if(!sw || !sh) return null;
+  const { w, h } = scaleSize(sw, sh, maxEdge);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, 0, 0, sw, sh, 0, 0, w, h);
+  return { url: c.toDataURL('image/jpeg', quality == null ? IMG_CFG.quality : quality), w, h };
+}
+
+/* 把已有 dataURL 按当前设置重新编码（上传文件走这里） */
+function resizeDataUrl(dataUrl){
+  return new Promise((resolve)=>{
+    const im = new Image();
+    im.onload = ()=>{
+      const out = drawToDataUrl(im, im.naturalWidth, im.naturalHeight, IMG_CFG.maxEdge);
+      resolve(out || { url: dataUrl, w: im.naturalWidth, h: im.naturalHeight });
+    };
+    im.onerror = ()=> resolve({ url: dataUrl, w: 0, h: 0 });
+    im.src = dataUrl;
+  });
+}
+
+/* 更新右下角的「识别用图」提示 */
+function updateImgSizeTag(out){
+  const el = $('#imgSizeTag'); if(!el) return;
+  if(!out || !out.w){
+    el.textContent = IMG_CFG.maxEdge
+      ? ('识别用图：等比缩放到长边 ' + IMG_CFG.maxEdge + 'px')
+      : '识别用图：原始尺寸';
+    return;
+  }
+  const kb = Math.round(out.url.length * 0.75 / 1024);
+  const sizeTxt = kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB';
+  el.innerHTML = '识别用图：<b>' + out.w + '×' + out.h + '</b> · 约 ' + sizeTxt;
+}
+
+function setPill(on){
+  $('#camPill').classList.toggle('live', on);
+  $('#camPillTxt').textContent = on ? '摄像头运行中' : '摄像头未开启';
+  stage.classList.toggle('live', on);
+}
+
+function setControls(on){
+  $('#btnOpen').disabled = on;
+  $('#btnClose').disabled = !on;
+  $('#btnShot').disabled = !on;
+  $('#btnDetect').disabled = !on;
+  $('#btnRecognize').disabled = !on;
+  $('#btnEnroll').disabled = !on;
+  $('#liveToggle').disabled = !on;
+}
+
+async function openCamera(){
+  if(camActive) return;
+  if(camSource === 'server') return openServerCamera();
+
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    toast('err','无法访问摄像头','当前环境不支持浏览器摄像头，请切换到「服务器摄像头」模式。');
+    showEnvBanner(true);
+    return;
+  }
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{ width:{ideal:1280}, height:{ideal:720}, facingMode:'user' }, audio:false
+    });
+    video.srcObject = stream;
+    await video.play();
+    camActive = true;
+    stage.classList.remove('off','server-mode');
+    setPill(true); setControls(true);
+    // 让舞台宽高比跟随真实视频,保证叠加框坐标精确
+    if(video.videoWidth){
+      stage.style.aspectRatio = video.videoWidth + '/' + video.videoHeight;
+    }
+    toast('ok','摄像头已开启','可以开始拍照、检测与识别。');
+    startLoop();
+  }catch(err){
+    console.error(err);
+    const embedded = isEmbedded();
+    const secure = window.isSecureContext;
+    const name = (err && err.name) || 'Error';
+    const msg = (err && err.message) || String(err);
+    let hint = '请检查摄像头是否被其它程序占用，或稍后重试。';
+
+    if(name === 'NotAllowedError' || name === 'PermissionDeniedError'){
+      hint = embedded
+        ? '嵌入式预览环境不会弹出授权框，浏览器摄像头被直接拒绝。'
+        : '摄像头权限被拒绝。请点击地址栏左侧的锁图标，把「摄像头」设为「允许」后刷新。';
+    }else if(name === 'NotFoundError' || name === 'DevicesNotFoundError'){
+      hint = '未检测到可用摄像头设备，请确认摄像头已连接并启用。';
+    }else if(name === 'NotReadableError' || name === 'TrackStartError'){
+      hint = '摄像头已被其它程序占用（如相机、会议软件、另一个浏览器标签）。请关闭后重试。';
+    }else if(name === 'SecurityError'){
+      hint = '非安全上下文被拒绝。请通过 http://127.0.0.1:5000 或 https 访问，不要用文件方式打开。';
+    }else if(name === 'OverconstrainedError'){
+      hint = '摄像头不支持所请求的分辨率，请更换设备后重试。';
+    }
+
+    toast('err','浏览器摄像头不可用', hint);
+    showEnvBanner(true);
+    $('#camDiag').classList.add('show');
+    $('#camDiag').textContent =
+      '错误类型: ' + name + '\n' +
+      '错误信息: ' + msg + '\n' +
+      '嵌入环境: ' + embedded + '\n' +
+      '安全上下文: ' + secure + '\n' +
+      '页面来源: ' + location.origin;
+
+    // 自动回退：改用服务器摄像头（由后端开设备，不依赖浏览器授权）
+    camSource = 'server'; syncSeg();
+    toast('warn','正在自动切换','改用「服务器摄像头」重试…');
+    await openServerCamera();
+  }
+}
+
+/* ================= 环境自检 ================= */
+function showEnvBanner(on){
+  $('#envBanner').classList.toggle('show', on);
+}
+
+/* 判断是否处于嵌入式预览环境（iframe / WebView2 / Electron 等）。
+   这类容器默认不弹摄像头授权框，而是直接拒绝 getUserMedia。 */
+function isEmbedded(){
+  try{ if(window.self !== window.top) return true; }catch(e){ return true; }
+  if(window.chrome && window.chrome.webview) return true;          // WebView2
+  if(window.qt && window.qt.webChannelTransport) return true;      // Qt WebEngine
+  const ua = navigator.userAgent || '';
+  if(/Electron|WebView|MSWebView|CodeBuddy|WorkBuddy/i.test(ua)) return true;
+  if(!document.referrer && window.name === '') { /* 普通页面，无法判断 */ }
+  return false;
+}
+
+/* 同步来源切换按钮的选中态 */
+function syncSeg(){
+  document.querySelectorAll('#srcSeg button').forEach(b=>{
+    b.classList.toggle('on', b.getAttribute('data-src') === camSource);
+  });
+}
+
+function checkEnv(){
+  const embedded = isEmbedded();
+  const secure = window.isSecureContext;
+  const hasApi = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
+  if(embedded){
+    $('#envTitle').textContent = '检测到嵌入式预览环境，浏览器摄像头会被自动拒绝';
+    $('#envDesc').textContent = '已为你预选「服务器摄像头」模式（由后端开摄像头，不受浏览器权限限制），直接点「打开摄像头」即可；想用浏览器摄像头可点右侧按钮在新标签页打开。';
+    showEnvBanner(true);
+    camSource = 'server';
+    syncSeg();
+  }else if(!hasApi){
+    $('#envTitle').textContent = '当前环境不支持摄像头接口';
+    $('#envDesc').textContent = '请改用 Chrome / Edge 等现代浏览器打开 http://127.0.0.1:5000 。';
+    showEnvBanner(true);
+  }else if(!secure){
+    $('#envTitle').textContent = '非安全上下文，浏览器会禁用摄像头';
+    $('#envDesc').textContent = '请通过 http://127.0.0.1:5000 访问，不要直接用文件方式打开页面。';
+    showEnvBanner(true);
+  }
+}
+
+$('#btnNewTab').addEventListener('click', ()=>{
+  const url = API_BASE || FLASK_ORIGIN;
+  window.open(url, '_blank');
+  toast('info','已在新标签页打开','如果未自动弹出，请手动访问 ' + url);
+});
+
+/* ---- 服务器摄像头模式：由后端开摄像头并推帧，绕开浏览器权限 ---- */
+async function openServerCamera(){
+  const {data} = await api('/api/cam/open', {});
+  if(!data.ok){ toast('err','打开摄像头失败', data.message); return; }
+
+  camActive = true;
+  stage.classList.remove('off');
+  stage.classList.add('server-mode');
+  setPill(true); setControls(true);
+
+  await pollServerFrame();
+  serverPoll = setInterval(pollServerFrame, 100);   // ≈10fps
+  toast('ok','摄像头已开启','服务器模式，可直接拍照与识别。');
+  startLoop();
+}
+
+async function pollServerFrame(){
+  if(!camActive || camSource !== 'server' || polling) return;
+  polling = true;
+  try{
+    const res = await fetch(API_BASE + '/api/cam/frame?t=' + Date.now(), {cache:'no-store'});
+    if(res.ok){
+      const blob = await res.blob();
+      const bmp = await createImageBitmap(blob);
+      if(serverCanvas.width !== bmp.width || serverCanvas.height !== bmp.height){
+        serverCanvas.width = bmp.width;
+        serverCanvas.height = bmp.height;
+        stage.style.aspectRatio = bmp.width + '/' + bmp.height;
+      }
+      sctx.drawImage(bmp, 0, 0);
+      bmp.close();
+    }
+  }catch(e){ /* 单帧失败忽略 */ }
+  finally{ polling = false; }
+}
+
+function closeCamera(){
+  stopLoop();
+  liveMode = false; $('#liveToggle').checked = false;
+
+  if(camSource === 'server'){
+    if(serverPoll){ clearInterval(serverPoll); serverPoll = null; }
+    api('/api/cam/close', {});
+    serverCanvas.width = 0; serverCanvas.height = 0;
+    stage.classList.remove('server-mode');
+  }else{
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; }
+    video.srcObject = null;
+  }
+
+  camActive = false;
+  stage.classList.add('off');
+  stage.classList.remove('scanning','has-result');
+  stage.style.aspectRatio = '16/9';
+  clearOverlay();
+  setPill(false); setControls(false);
+  toast('info','摄像头已关闭','连接已释放。');
+}
+
+/* 切换摄像头来源 */
+async function switchSource(src){
+  if(src === camSource) return;
+  const wasActive = camActive;
+  if(wasActive) closeCamera();
+  camSource = src;
+  syncSeg();
+  if(wasActive){ await openCamera(); }
+  else toast('info','已切换摄像头来源', src === 'server' ? '服务器摄像头（不依赖浏览器权限）' : '浏览器摄像头');
+}
+
+/* ================= 抓帧 / 叠加层 ================= */
+/* 当前帧尺寸（两种模式统一出口） */
+function getFrameSize(){
+  if(camSource === 'server') return { w: serverCanvas.width, h: serverCanvas.height };
+  return { w: video.videoWidth, h: video.videoHeight };
+}
+
+/* 抓帧。raw=true 保留原始分辨率（拍照存档用）；否则按「识别图片大小」设置等比缩放 */
+function grabFrame(raw){
+  const { w, h } = getFrameSize();
+  if(!w || !h) return null;
+  const src = (camSource === 'server') ? serverCanvas : video;
+  const out = drawToDataUrl(src, w, h, raw ? 0 : IMG_CFG.maxEdge, raw ? 0.92 : IMG_CFG.quality);
+  if(!out) return null;
+  if(!raw){ lastSentSize = { w: out.w, h: out.h }; updateImgSizeTag(out); }
+  return out.url;
+}
+
+function syncOverlaySize(){
+  const r = stage.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  overlay.width = Math.round(r.width * dpr);
+  overlay.height = Math.round(r.height * dpr);
+  octx.setTransform(dpr,0,0,dpr,0,0);
+  overlay._w = r.width; overlay._h = r.height;
+}
+function clearOverlay(){
+  syncOverlaySize();
+  octx.clearRect(0,0,overlay._w,overlay._h);
+}
+window.addEventListener('resize', ()=>{ if(!stage.classList.contains('off')) clearOverlay(); });
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+
+/**
+ * 在叠加层上画人脸框。
+ * faces: [{x,y,w,h,name?,similarity?}] 坐标基于「送识别的那张图」的像素尺寸
+ * srcSize: 该图的 {w,h}；不传则回退到最近一次送识别尺寸 / 原始帧尺寸
+ */
+function drawOverlay(faces, srcSize){
+  const base = (srcSize && srcSize.w) ? srcSize : (lastSentSize || getFrameSize());
+  const fw = base.w, fh = base.h;
+  if(!fw || !fh) return;
+  syncOverlaySize();
+  const sx = overlay._w / fw;
+  const sy = overlay._h / fh;
+  octx.clearRect(0,0,overlay._w,overlay._h);
+
+  faces.forEach(f=>{
+    // 视频做了水平镜像，所以 x 也要镜像
+    const w = f.w * sx, h = f.h * sy;
+    const x = overlay._w - (f.x * sx) - w;
+    const y = f.y * sy;
+    const known = f.name != null;
+    const color = known ? '#12b76a' : '#f79009';
+
+    octx.lineWidth = 2.5;
+    octx.strokeStyle = color;
+    octx.shadowColor = color; octx.shadowBlur = 12;
+    roundRect(octx, x, y, w, h, 10); octx.stroke();
+    octx.shadowBlur = 0;
+
+    // 角标
+    octx.strokeStyle = color; octx.lineWidth = 3.5;
+    const L = Math.min(18, w/3);
+    const corners = [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]];
+    corners.forEach(([cx,cy,dx,dy])=>{
+      octx.beginPath();
+      octx.moveTo(cx, cy+dy*L); octx.lineTo(cx,cy); octx.lineTo(cx+dx*L, cy);
+      octx.stroke();
+    });
+
+    // 标签
+    let label = 'Unknown';
+    if(known) label = f.name + (f.similarity!=null ? '  ' + Number(f.similarity).toFixed(2) : '');
+    octx.font = '600 13px "Segoe UI","Microsoft YaHei",sans-serif';
+    const tw = octx.measureText(label).width;
+    const bh = 24, bw = tw + 18;
+    let bx = x, by = y - bh - 6;
+    if(by < 2) by = y + 6;
+    bx = Math.max(2, Math.min(bx, overlay._w - bw - 2));
+    octx.fillStyle = color;
+    roundRect(octx, bx, by, bw, bh, 7); octx.fill();
+    octx.fillStyle = '#fff';
+    octx.textBaseline = 'middle';
+    octx.fillText(label, bx + 9, by + bh/2 + 0.5);
+  });
+}
+
+/* ================= 轮询：检测 / 实时识别 ================= */
+function startLoop(){
+  stopLoop();
+  loopTimer = setInterval(async ()=>{
+    if(busy || !camActive) return;
+    const img = grabFrame();
+    if(!img) return;
+    const t0 = performance.now();
+    try{
+      if(liveMode){
+        // save:false —— 实时识别不落盘标注图，避免刷爆 result_output
+        const {data} = await api('/api/recognize', {image: img, save: false});
+        if(data && data.ok){ drawOverlay(data.faces || [], data.image); renderResult(data); }
+      }else{
+        const {data} = await api('/api/detect', {image: img});
+        if(data && data.ok){
+          drawOverlay(data.faces || [], data.image);
+          $('#fpsHint').textContent = (data.count||0) + ' 张人脸 · ' + Math.round(performance.now()-t0) + 'ms';
+        }
+      }
+    }catch(e){ /* 轮询失败静默，避免刷屏 */ }
+  }, liveMode ? 1500 : 800);
+}
+function stopLoop(){ if(loopTimer){ clearInterval(loopTimer); loopTimer = null; } }
+
+/* ================= 拍照保存 ================= */
+async function takePhoto(){
+  const img = grabFrame(true);   // 拍照存档保留原始分辨率，不受「识别图片大小」影响
+  if(!img){ toast('warn','无法拍照','摄像头尚未就绪。'); return; }
+  const {data} = await api('/api/save_photo', {image: img});
+  if(data.ok){
+    toast('ok','拍照成功', '已保存到本地：' + data.filename);
+    // 顺手把带框的画面也存一张识别结果
+    loadData();
+  }else{
+    toast('err','保存失败', data.message);
+  }
+}
+
+/* ================= 人脸录入 ================= */
+function askEnroll(){
+  const img = grabFrame();
+  if(!img){ toast('warn','无法录入','摄像头尚未就绪。'); return; }
+  const name = $('#nameInput').value.trim();
+  if(!name){
+    openModal({
+      title:'录入人脸', sub:'请填写姓名 / 身份标签，然后点击确定。',
+      preview:img, needInput:true, okText:'开始录入',
+      onOk:(val)=>doEnroll(img, val, false)
+    });
+  }else{
+    doEnroll(img, name, false);
+  }
+}
+
+async function doEnroll(img, name, overwrite){
+  if(!name || !name.trim()){ toast('warn','姓名不能为空','请输入姓名后再试。'); return; }
+  busy = true; stage.classList.add('scanning');
+  try{
+    const {status, data} = await api('/api/enroll', {image:img, name:name.trim(), overwrite});
+    if(data.ok){
+      toast('ok','录入成功', data.message + '，当前共 ' + data.people_count + ' 人。');
+      $('#nameInput').value = '';
+      loadData();
+    }else if(status === 409 || data.code === 'EXISTS'){
+      openModal({
+        title:'姓名已存在',
+        sub:'特征库中已有「' + name.trim() + '」。覆盖后将替换原记录。',
+        preview:null, needInput:false, okText:'覆盖录入', danger:true,
+        onOk:()=>doEnroll(img, name, true)
+      });
+    }else{
+      toast('err','录入失败', data.message);
+    }
+  }catch(e){
+    toast('err','录入异常', String(e));
+  }finally{
+    busy = false; stage.classList.remove('scanning');
+  }
+}
+
+/* ================= 单次识别 ================= */
+async function recognizeOnce(){
+  const img = grabFrame();
+  if(!img){ toast('warn','无法识别','摄像头尚未就绪。'); return; }
+  busy = true; stage.classList.add('scanning');
+  $('#resHint').textContent = '识别中…';
+  try{
+    const {data} = await api('/api/recognize', {image: img});
+    if(data.ok){
+      drawOverlay(data.faces || [], data.image);
+      renderResult(data);
+      if(data.count === 0){
+        toast('warn','未检测到人脸','请正对摄像头、保持光线充足。');
+      }else if(data.matched === 0){
+        toast('warn','未匹配到身份','检测到 ' + data.count + ' 张人脸，但相似度均低于阈值。');
+      }else{
+        toast('ok','识别完成', data.message);
+      }
+    }else{
+      toast('err','识别失败', data.message);
+    }
+  }catch(e){
+    toast('err','识别异常', String(e));
+  }finally{
+    busy = false; stage.classList.remove('scanning');
+    $('#resHint').textContent = '刚刚更新';
+  }
+}
+
+/* 把识别结果渲染进指定容器（摄像头与图片文件共用） */
+function renderResultInto(box, data){
+  const faces = data.faces || [];
+  if(!faces.length){
+    box.innerHTML = '<div class="result-empty">未检测到人脸</div>';
+    return;
+  }
+  let html = '';
+  if(data.annotated){
+    html += '<img class="result-img" src="' + API_BASE + data.annotated + '?t=' + Date.now() + '" alt="识别标注图" />';
+  }
+  html += '<div class="match-list">';
+  faces.forEach((f)=>{
+    const ok = f.name != null;
+    const sim = f.similarity != null ? Number(f.similarity) : 0;
+    html += '<div class="match ' + (ok?'ok':'no') + '">'
+      + '<span class="nm">' + (ok ? escapeHtml(f.name) : '未知人脸') + '</span>'
+      + '<span class="bar"><i style="width:' + Math.round(Math.max(0,sim)*100) + '%"></i></span>'
+      + '<span class="sim">' + sim.toFixed(2) + '</span>'
+      + '</div>';
+  });
+  html += '</div>';
+  // 后端写盘失败等非致命问题（如标注图保存失败）如实展示，不假装成功
+  if(data.warning){
+    html += '<div style="margin-top:6px;font-size:12px;color:#b45309">' + escapeHtml(data.warning) + '</div>';
+  }
+  box.innerHTML = html;
+}
+
+/* 渲染摄像头识别结果卡片 */
+function renderResult(data){
+  renderResultInto($('#resultBox'), data);
+  const faces = data.faces || [];
+  if(faces.length){
+    stage.classList.add('has-result');
+    $('#badgeRes').textContent = '匹配 ' + (data.matched||0) + '/' + faces.length;
+  }else{
+    stage.classList.remove('has-result');
+  }
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ================= 数据加载：特征库 / 照片 / 概览 ================= */
+async function loadData(){
+  try{
+    const [info, faces, photos] = await Promise.all([
+      api('/api/info'), api('/api/faces'), api('/api/photos')
+    ]);
+    if(info.data.ok){
+      $('#sPeople').textContent = info.data.people_count;
+      $('#sPhotos').textContent = info.data.photo_count;
+      $('#sThreshold').textContent = Number(info.data.threshold).toFixed(2);
+    }
+    if(faces.data.ok) renderLibrary(faces.data.records, faces.data.legacy_count || 0);
+    if(photos.data.ok) renderGallery(photos.data.photos);
+  }catch(e){ /* 忽略 */ }
+}
+
+function renderLibrary(records, legacyCount){
+  const box = $('#library');
+  $('#libHint').textContent = '共 ' + records.length + ' 人'
+    + (legacyCount ? ' · 另有 ' + legacyCount + ' 条旧特征待重录' : '');
+  if(!records.length){
+    box.innerHTML = '<div class="empty-note">特征库为空，请先录入人脸</div>';
+    return;
+  }
+  box.innerHTML = records.map(r=>{
+    const initial = (r.name || '?').trim().charAt(0) || '?';
+    return '<div class="row">'
+      + '<div class="avatar">' + escapeHtml(initial) + '</div>'
+      + '<div class="meta"><b>' + escapeHtml(r.name) + '</b><span>ID ' + r.id + ' · ' + (r.timestamp||'') + '</span></div>'
+      + '<div class="act"><button class="icon-btn" title="删除" data-del="' + encodeURIComponent(r.name) + '">'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></svg>'
+      + '</button></div></div>';
+  }).join('');
+  box.querySelectorAll('[data-del]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const name = decodeURIComponent(btn.getAttribute('data-del'));
+      confirmDelete(name);
+    });
+  });
+}
+
+function renderGallery(photos){
+  const box = $('#gallery');
+  $('#photoHint').textContent = photos.length ? ('共 ' + photos.length + ' 张 · captured_photos/') : '拍照后自动保存在 captured_photos/';
+  if(!photos.length){
+    box.innerHTML = '<div class="empty-note">还没有拍照记录</div>';
+    return;
+  }
+  box.innerHTML = photos.map(p=>
+    '<figure data-src="' + API_BASE + p.url + '">'
+    + '<img src="' + API_BASE + p.url + '" loading="lazy" alt="' + p.filename + '" />'
+    + '<button class="gbtn use" title="用这张图片处理" data-url="' + API_BASE + p.url + '" data-name="' + p.filename + '">'
+    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
+    + '</button>'
+    + '<button class="gbtn del" title="删除这张照片" data-name="' + p.filename + '">'
+    + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>'
+    + '</button>'
+    + '<figcaption>' + p.mtime.slice(5,16) + '</figcaption></figure>'
+  ).join('');
+
+  box.querySelectorAll('figure').forEach(f=>{
+    const url = f.getAttribute('data-src');
+    f.addEventListener('click', ()=>{
+      $('#lightboxImg').src = url;
+      $('#lightbox').classList.add('show');
+    });
+  });
+  box.querySelectorAll('figure .del').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{
+      e.stopPropagation();                 // 不要触发大图预览
+      confirmDeletePhoto(btn.getAttribute('data-name'));
+    });
+  });
+  box.querySelectorAll('figure .use').forEach(btn=>{
+    btn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      loadPhotoToFile(btn.getAttribute('data-url'), btn.getAttribute('data-name'));
+    });
+  });
+}
+
+/* ================= 删除本地照片 ================= */
+function confirmDeletePhoto(filename){
+  openModal({
+    title:'删除本地照片',
+    sub:'确定要删除「' + filename + '」吗？该操作不可撤销。',
+    preview: API_BASE + '/captured_photos/' + filename,
+    needInput:false, okText:'确认删除', danger:true,
+    onOk: async ()=>{
+      const {data} = await api('/api/photo_delete', {filename});
+      if(data.ok){
+        toast('ok','已删除', data.message);
+        $('#lightbox').classList.remove('show');
+        loadData();
+      }else{
+        toast('err','删除失败', data.message);
+      }
+    }
+  });
+}
+
+async function clearAllPhotos(){
+  openModal({
+    title:'清空所有本地照片',
+    sub:'将删除 captured_photos/ 目录下的全部照片，且无法恢复。确定继续吗？',
+    preview:null, needInput:false, okText:'全部删除', danger:true,
+    onOk: async ()=>{
+      const {data} = await api('/api/photos_clear', {});
+      if(data.ok){
+        toast('ok','已清空', data.message);
+        $('#lightbox').classList.remove('show');
+        loadData();
+      }else{
+        toast('err','清空失败', data.message);
+      }
+    }
+  });
+}
+
+/* ================= 删除人脸 ================= */
+function confirmDelete(name){
+  openModal({
+    title:'删除人脸',
+    sub:'确定要从特征库中删除「' + name + '」吗？该操作不可撤销。',
+    preview:null, needInput:false, okText:'确认删除', danger:true,
+    onOk: async ()=>{
+      const {data} = await api('/api/delete', {name});
+      if(data.ok){ toast('ok','已删除', data.message); loadData(); }
+      else toast('err','删除失败', data.message);
+    }
+  });
+}
+
+/* ================= 图片文件：录入特征 / 识别身份 ================= */
+let fileImage = null;   // 当前待处理图片的 dataURL
+
+function resetFileResult(){
+  $('#fileResult').innerHTML = '<div class="result-empty">载入图片后可在此查看识别结果</div>';
+}
+
+function setFileImage(dataUrl, name, sizeText){
+  fileImage = dataUrl;
+  $('#filePreview').src = dataUrl;
+  $('#dropZone').classList.add('has-img');
+  $('#fileName').textContent = name || '已载入图片';
+  $('#fileSize').textContent = sizeText || '';
+  $('#fileMeta').classList.add('show');
+  $('#btnEnrollFile').disabled = false;
+  $('#btnRecognizeFile').disabled = false;
+  resetFileResult();
+}
+
+function clearFileImage(){
+  fileImage = null;
+  $('#filePreview').removeAttribute('src');
+  $('#dropZone').classList.remove('has-img');
+  $('#fileMeta').classList.remove('show');
+  $('#btnEnrollFile').disabled = true;
+  $('#btnRecognizeFile').disabled = true;
+  $('#fileInput').value = '';
+  resetFileResult();
+}
+
+function readFileAsImage(file){
+  if(!file) return;
+  if(!/^image\//.test(file.type)){
+    toast('warn','文件类型不支持','请选择 JPG / PNG 等图片文件。');
+    return;
+  }
+  if(file.size > 20 * 1024 * 1024){
+    toast('warn','文件过大','请选择 20MB 以内的图片。');
+    return;
+  }
+  const fr = new FileReader();
+  fr.onload = ()=>{
+    const kb = file.size >= 1024*1024
+      ? (file.size/1024/1024).toFixed(2) + ' MB'
+      : Math.max(1, Math.round(file.size/1024)) + ' KB';
+    setFileImage(fr.result, file.name, kb);
+    // 预览当前设置下真正送识别的图片尺寸
+    resizeDataUrl(fr.result).then(p=>{
+      if(!fileImage) return;
+      updateImgSizeTag(p);
+      $('#fileSize').textContent = kb + ' → 识别用图 ' + p.w + '×' + p.h;
+    });
+  };
+  fr.readAsDataURL(file);
+}
+
+/* 把某张已存在的照片（相册）载入到处理区 */
+async function loadPhotoToFile(url, label){
+  try{
+    const res = await fetch(url, {cache:'no-store'});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const blob = await res.blob();
+    const fr = new FileReader();
+    fr.onload = ()=>{
+      setFileImage(fr.result, label || '相册照片', '');
+      resizeDataUrl(fr.result).then(p=>{
+        if(!fileImage) return;
+        updateImgSizeTag(p);
+        $('#fileSize').textContent = '识别用图 ' + p.w + '×' + p.h;
+      });
+      toast('ok','已载入图片','可对该照片进行录入或识别。');
+      document.querySelector('.file-card').scrollIntoView({behavior:'smooth', block:'center'});
+    };
+    fr.readAsDataURL(blob);
+  }catch(e){
+    toast('err','载入失败', String(e));
+  }
+}
+
+/* 图片录入特征 */
+async function enrollFromFile(){
+  if(!fileImage){ toast('warn','尚未载入图片','请先选择一张图片。'); return; }
+  const name = $('#fileNameInput').value.trim();
+  if(!name){
+    toast('warn','姓名不能为空','请填写姓名后再录入。');
+    $('#fileNameInput').focus();
+    return;
+  }
+  const payload = await resizeDataUrl(fileImage);   // 按「识别图片大小」设置等比缩放
+  updateImgSizeTag(payload);
+  await doEnroll(payload.url, name, false);
+}
+
+/* 图片识别身份 */
+async function recognizeFromFile(){
+  if(!fileImage){ toast('warn','尚未载入图片','请先选择一张图片。'); return; }
+  const box = $('#fileResult');
+  box.innerHTML = '<div class="result-empty">识别中，请稍候…</div>';
+  const payload = await resizeDataUrl(fileImage);   // 按「识别图片大小」设置等比缩放
+  updateImgSizeTag(payload);
+  const {data} = await api('/api/recognize', {image: payload.url});
+  if(!data.ok){
+    box.innerHTML = '<div class="result-empty">识别失败</div>';
+    toast('err','识别失败', data.message);
+    return;
+  }
+  renderResultInto(box, data);
+  if(!data.count) toast('warn','未检测到人脸','这张图片里没有检测到人脸。');
+  else if(!data.matched) toast('warn','未匹配到身份','检测到 ' + data.count + ' 张人脸，相似度均低于阈值。');
+  else toast('ok','识别完成', data.message);
+}
+
+/* ================= 通用弹窗 ================= */
+let modalCtx = null;
+function openModal({title, sub, preview, needInput, okText, danger, onOk}){
+  modalCtx = onOk;
+  $('#mTitle').textContent = title;
+  $('#mSub').textContent = sub || '';
+  $('#mOk').textContent = okText || '确定';
+  $('#mOk').className = 'btn ' + (danger ? 'danger' : 'primary');
+  const mp = $('#mPreview');
+  if(preview){ mp.src = preview; mp.style.display = 'block'; } else { mp.style.display = 'none'; }
+  $('#mField').style.display = needInput ? 'grid' : 'none';
+  $('#mInput').value = '';
+  $('#overlayBox').classList.add('show');
+  setTimeout(()=>{ if(needInput) $('#mInput').focus(); }, 60);
+}
+function closeModal(){ $('#overlayBox').classList.remove('show'); modalCtx = null; }
+
+$('#mCancel').addEventListener('click', closeModal);
+$('#overlayBox').addEventListener('click', e=>{ if(e.target === $('#overlayBox')) closeModal(); });
+$('#mOk').addEventListener('click', ()=>{
+  const val = $('#mInput').value.trim();
+  const cb = modalCtx; const needInput = $('#mField').style.display !== 'none';
+  if(needInput && !val){ toast('warn','请输入姓名','姓名不能为空。'); return; }
+  closeModal();
+  if(cb) cb(val);
+});
+$('#mInput').addEventListener('keydown', e=>{ if(e.key === 'Enter') $('#mOk').click(); });
+
+$('#lightbox').addEventListener('click', ()=> $('#lightbox').classList.remove('show'));
+
+/* ================= 事件绑定 ================= */
+$('#btnOpen').addEventListener('click', openCamera);
+document.querySelectorAll('#srcSeg button').forEach(b=>{
+  b.addEventListener('click', ()=> switchSource(b.getAttribute('data-src')));
+});
+$('#btnClose').addEventListener('click', closeCamera);
+$('#btnShot').addEventListener('click', takePhoto);
+$('#btnEnroll').addEventListener('click', askEnroll);
+$('#btnRecognize').addEventListener('click', recognizeOnce);
+$('#btnDetect').addEventListener('click', async ()=>{
+  const img = grabFrame(); if(!img) return;
+  const {data} = await api('/api/detect', {image: img});
+  if(data.ok){
+    drawOverlay(data.faces||[], data.image);
+    toast(data.count ? 'ok' : 'warn', '检测完成', '共检测到 ' + data.count + ' 张人脸');
+  }
+});
+$('#btnRefresh').addEventListener('click', ()=>{ loadData(); toast('info','已刷新','数据已更新。'); });
+$('#btnClearPhotos').addEventListener('click', clearAllPhotos);
+$('#liveToggle').addEventListener('change', (e)=>{
+  liveMode = e.target.checked;
+  startLoop();
+  toast(liveMode ? 'ok' : 'info', liveMode ? '实时识别已开启' : '实时识别已关闭',
+        liveMode ? '将每 1.5 秒自动比对一次特征库。' : '已恢复为快速检测模式。');
+});
+$('#nameInput').addEventListener('keydown', e=>{ if(e.key === 'Enter') askEnroll(); });
+
+/* 识别图片大小设置 */
+loadImgCfg();
+$('#imgEdge').value = String(IMG_CFG.maxEdge);
+$('#imgQuality').value = String(IMG_CFG.quality);
+updateImgSizeTag(null);
+$('#imgEdge').addEventListener('change', e=>{
+  IMG_CFG.maxEdge = parseInt(e.target.value, 10) || 0;
+  saveImgCfg();
+  lastSentSize = null;
+  updateImgSizeTag(null);
+  toast('info','已更新识别图片大小',
+        IMG_CFG.maxEdge ? ('送识别前自动等比缩放到长边 ' + IMG_CFG.maxEdge + 'px') : '使用原始尺寸，不做缩放');
+});
+$('#imgQuality').addEventListener('change', e=>{
+  IMG_CFG.quality = parseFloat(e.target.value) || 0.9;
+  saveImgCfg();
+  toast('info','已更新压缩质量', 'JPEG 质量 ' + IMG_CFG.quality);
+});
+
+/* 图片文件处理：选择 / 拖拽 */
+$('#dropZone').addEventListener('click', (e)=>{
+  if(e.target && e.target.id === 'fileInput') return;   // 防止程序化 click 递归
+  $('#fileInput').click();
+});
+$('#fileInput').addEventListener('change', e=> readFileAsImage(e.target.files[0]));
+$('#dropZone').addEventListener('dragenter', e=>{ e.preventDefault(); $('#dropZone').classList.add('over'); });
+$('#dropZone').addEventListener('dragover',  e=>{ e.preventDefault(); $('#dropZone').classList.add('over'); });
+$('#dropZone').addEventListener('dragleave', e=>{ e.preventDefault(); $('#dropZone').classList.remove('over'); });
+$('#dropZone').addEventListener('drop', e=>{
+  e.preventDefault();
+  $('#dropZone').classList.remove('over');
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if(f) readFileAsImage(f);
+});
+$('#btnClearFile').addEventListener('click', clearFileImage);
+$('#btnEnrollFile').addEventListener('click', enrollFromFile);
+$('#btnRecognizeFile').addEventListener('click', recognizeFromFile);
+$('#fileNameInput').addEventListener('keydown', e=>{ if(e.key === 'Enter') enrollFromFile(); });
+
+/* 初始加载 */
+(async ()=>{
+  await resolveApiBase();
+  checkEnv();
+  loadData();
+  // 嵌入式环境不支持浏览器摄像头，自动启用服务器摄像头，省去手动切换
+  if(isEmbedded() && !camActive){
+    toast('info','嵌入式环境','浏览器摄像头不可用，正在自动启用「服务器摄像头」…');
+    await openServerCamera();
+  }
+})();
+</script>
+</body>
+</html>
